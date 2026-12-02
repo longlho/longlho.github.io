@@ -18,7 +18,7 @@
 
 ## Internationalization at Scale
 
-10. Semantic i18n linting vs key-existence checks: catching concatenated sentences, unpluralized counts, hand-built date ranges, and hardcoded ARIA labels, and pushing reusable checks upstream into FormatJS.
+10. ~~Semantic i18n linting vs key-existence checks: catching concatenated sentences, unpluralized counts, hand-built date ranges, and hardcoded ARIA labels, and pushing reusable checks upstream into FormatJS.~~
 11. Multi-platform localization pipelines: supporting web, Android XML, iOS native catalogs, and headless CMS sync with branch-scoped catalogs and paged editor reads.
 12. Getting script, locale, and RTL details right in browsers: full `lang` subtags, locale-aware number and currency formatting, and isolating unpublished strings from public catalogs.
 
