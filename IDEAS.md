@@ -12,7 +12,7 @@
 
 ## Feature Flags and Schema-First Contracts
 
-7. Git-managed, TypeSpec-first feature flags over SaaS dashboards: generating typed web and Rust server readers, deriving a binary's flag set from its reader dependencies, and serving flags from edge caches.
+7. Git-managed, TypeSpec-first feature flags over SaaS dashboards (Statsig, LaunchDarkly, GrowthBook): generating typed web and Rust server readers, compiling shared static audiences into flag values, deriving a binary's flag set from its reader dependencies, and serving precomputed flag bundles from edge caches.
 8. Migrating an experimentation stack onto OpenFeature: decoupling product code from vendor SDKs, separating static subject metadata from runtime context, and preserving cohorts during rollout.
 9. Schema compatibility gates in CI: validating API and flag contract evolution before deploy instead of discovering breaking changes in production.
 
