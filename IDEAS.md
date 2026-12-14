@@ -38,3 +38,7 @@
 
 19. Guarded two-way monorepo-to-OSS sync: exporting internal packages to public repos with preserved contributor attribution, credential-free standalone build verification, and provenance checks.
 20. Designing repos for safe AI-assisted maintenance: colocated review guidance, deterministic codegen, and strict static checks so agents can reliably handle flag migrations, route sync, and i18n fixes.
+
+## Data Fetching and Frontend Migrations
+
+21. Moving a large React app off Relay's runtime while keeping GraphQL, `relay-compiler`-generated types, and React Query: rolling out in staged percentage ramps by hashed user bucket with cohort-tagged RUM, matching Relay's retry status codes (408, 503, 504) and timeout semantics so latency and error rates stay comparable, dropping HTTP `QUERY` (RFC 10008) for plain `POST` in the browser after proxies and native transports rejected non-standard methods, and splitting consumer removal into small independent, flow-verified PRs ahead of a final teardown.
