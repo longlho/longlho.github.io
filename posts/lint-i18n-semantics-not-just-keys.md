@@ -1,5 +1,5 @@
 ---
-date: 2026-12-02
+date: 2026-12-15
 ---
 
 # Lint i18n Semantics, Not Just Keys
@@ -8,17 +8,17 @@ Key-existence checks earned their place in localization pipelines. Diff the sour
 
 They still miss most real localization bugs.
 
-A key-existence check only tells you that a string has an entry in JSON. It says nothing about whether the source string can actually be translated cleanly into Japanese, Polish, or Arabic. You can have 100% key coverage and still ship broken grammar, mangled date ranges, and English screen-reader labels.
+A key-existence check only proves that a string has an entry in JSON. It says nothing about whether that string can be translated cleanly into Japanese, Polish, or Arabic. You can have 100% key coverage and still ship broken grammar, mangled date ranges, and English screen-reader labels.
 
 The fix is moving checks upstream into source code: linting both the JSX/TypeScript AST and the parsed ICU MessageFormat AST before a bad string ever reaches a translator.
 
 ## Key Checks Validate Storage, Not Meaning
 
-Most teams treat i18n verification as a catalog sync problem. Every key in `en.json` exists in `fr.json` and `ja.json`, every placeholder name matches, and CI goes green.
+Catalog diffs catch missing keys and mismatched placeholder names. They cannot catch bugs baked into the source string itself.
 
-The problem is that translators only see the source strings you hand them. If the source code splits a sentence across two keys, hardcodes a plural noun next to a number, or stitches two formatted dates together with a hyphen, no translation workflow can rescue it. The bug is already baked into the code.
+Translators only see the strings you extract. If a component splits one sentence across two keys, hardcodes a plural noun next to a number, or stitches two formatted dates together with a hyphen, no translation workflow can rescue it.
 
-By the time a linguist or native speaker flags it in production, fixing it means changing component code, re-extracting messages, re-translating every locale, and waiting for another release.
+By the time a linguist or native speaker flags the result in production, fixing it means rewriting component code, re-extracting messages, re-translating every locale, and waiting for another release.
 
 ## Four Bugs That Pass Every Key Check
 
@@ -43,11 +43,11 @@ Splitting a sentence into fragments forces every target language into English wo
 />
 ```
 
-Leading or trailing whitespace inside a message and placeholders glued directly onto adjacent words are reliable red flags that a string is being concatenated outside the message. In `eslint-plugin-formatjs`, `formatjs/prefer-full-sentence` catches these fragment boundaries directly on the parsed ICU AST.
+Leading or trailing whitespace inside a message and placeholders glued directly onto adjacent words are reliable signs of string concatenation outside the message. In `eslint-plugin-formatjs`, `formatjs/prefer-full-sentence` catches these fragment boundaries on the parsed ICU AST.
 
 ### Unpluralized Counts
 
-Writing `"{count} files"` or `"{count, number} {label}"` assumes a single plural form, or worse, assumes a dynamic noun fragment can agree with a number in every language. English has two plural categories (`one` and `other`). Polish, Russian, and Arabic have several, and the noun inflection changes with the count.
+Writing `"{count} files"` or `"{count, number} {label}"` assumes a single plural form—or worse, assumes a separate noun placeholder can inflect to agree with a number in every language. English has two plural categories (`one` and `other`). Polish, Russian, and Arabic have several, and the noun inflection changes with the count.
 
 ```tsx
 // Bad: hardcoded plural noun outside an ICU plural selector
@@ -66,7 +66,7 @@ intl.formatMessage(
 )
 ```
 
-`formatjs/no-count-without-plural` flags count-like placeholders followed by an English plural noun or a second placeholder instead of a `plural` selector. Paired with `formatjs/enforce-plural-rules` and `formatjs/no-missing-icu-plural-one-placeholders`, it catches missing categories and forgotten `#` placeholders before extraction.
+`formatjs/no-count-without-plural` flags count-like placeholders followed by an English plural noun or a second argument placeholder instead of a `plural` selector. Paired with `formatjs/enforce-plural-rules`, `formatjs/no-plural-one-without-count`, and `formatjs/no-missing-icu-plural-one-placeholders`, it catches missing categories, `one` branches that drop `#` (which breaks languages like Russian and French where `one` matches numbers besides 1), and hardcoded `1`s before extraction.
 
 ### Hand-Built Date Ranges
 
@@ -86,11 +86,11 @@ const range = `${intl.formatDate(start, { month: 'short', day: 'numeric' })} - $
 />
 ```
 
-`FormattedDateTimeRange` and `intl.formatDateTimeRange` delegate to `Intl.DateTimeFormat.prototype.formatRange`. The platform handles locale-appropriate separators, collapses redundant month or year fields (`May 3–5, 2026` instead of `May 3 - May 5, 2026`), and respects script conventions (`2026年5月3日〜5日` in Japanese). Key checks never see this because no message key was involved in the first place.
+`FormattedDateTimeRange` and `intl.formatDateTimeRange` delegate to `Intl.DateTimeFormat.prototype.formatRange`. The platform picks locale-appropriate separators, collapses redundant fields (`May 3–5, 2026` in English, `3.–5. Mai 2026` in German), and follows locale formatting conventions (`2026/05/03～2026/05/05` in Japanese). Key checks never see hand-built ranges because no message key was involved.
 
 ### Hardcoded ARIA Labels
 
-Teams often localize visible copy and forget accessibility attributes. Screen-reader users in non-English locales end up hearing English labels for buttons, dialogs, and icons:
+Teams often localize visible copy and miss accessibility attributes. Screen-reader users in non-English locales end up hearing English labels for buttons, dialogs, and icons:
 
 ```tsx
 // Bad: visible icon is fine, screen reader gets hardcoded English
@@ -110,7 +110,7 @@ Teams often localize visible copy and forget accessibility attributes. Screen-re
 </button>
 ```
 
-`formatjs/no-literal-string-in-jsx` checks `aria-label`, `aria-description`, `aria-details`, `aria-errormessage`, `placeholder`, `title`, and `img[alt]` by default. Turning it on closes the accessibility gap without maintaining a custom prop list.
+`formatjs/no-literal-string-in-jsx` checks `aria-label`, `aria-description`, `aria-details`, `aria-errormessage`, `placeholder`, `title`, and `img[alt]` by default. Enabling it closes the accessibility gap without maintaining a custom prop list.
 
 ## Lint Both The Code AST And The ICU AST
 
@@ -120,14 +120,14 @@ Effective i18n linting needs two passes over the same source file: one on the JS
 flowchart LR
   source["TSX / TS source"] --> jsAst["JS & JSX AST"]
   source --> icuAst["ICU MessageFormat AST"]
-  jsAst --> jsxChecks["Literal JSX text, ARIA props, date range helpers"]
+  jsAst --> jsxChecks["Literal JSX text, ARIA props, message descriptors"]
   icuAst --> icuChecks["Full sentences, plural rules, valid ICU, placeholders"]
   jsxChecks --> catalog["Clean extracted catalog"]
   icuChecks --> catalog
   catalog --> locales["Translation & locale bundles"]
 ```
 
-In practice, that starts as a small ESLint config using `eslint-plugin-formatjs`:
+In practice, that starts as a small flat ESLint config using `eslint-plugin-formatjs`:
 
 ```ts
 import formatjs from 'eslint-plugin-formatjs'
@@ -141,29 +141,30 @@ export default [
       'formatjs/prefer-full-sentence': 'error',
       'formatjs/no-count-without-plural': 'error',
       'formatjs/enforce-plural-rules': ['error', { one: true, other: true }],
+      'formatjs/no-plural-one-without-count': 'error',
       'formatjs/no-literal-string-in-jsx': 'error',
     },
   },
 ]
 ```
 
-Every rule here runs locally in the editor and in CI on the exact line the author just wrote. No round-trip through a translation vendor, no stale review checklist hoping a human remembers to check `aria-label`.
+Every rule runs in the editor and CI on the exact line the author just wrote—no vendor round-trip, and no review checklist hoping someone remembers to check `aria-label`.
 
 ## Push Reusable Checks Upstream
 
-When a team hits a recurring i18n bug, the default reflex is to write a local lint rule or add a note to a PR review guide.
+When a team hits a recurring i18n bug, the reflex is to write a local lint rule or add a bullet to a PR review guide.
 
-That works for repo-specific policy: brand names that should never be translated, domain glossary terms, or custom wrapper components. It is a poor home for general localization rules.
+That fits repo-specific policy: brand names that should never be translated, domain glossary terms, or custom wrapper components. It is a poor home for general localization rules.
 
-Local rules silently drift, miss ICU edge cases like nested tags or ordinal branches, and force every other team using FormatJS to rediscover the same bugs from scratch.
+Local rules drift, miss ICU edge cases like nested tags or ordinal branches, and force every other FormatJS team to rediscover the same bugs.
 
 Pushing general checks upstream into `eslint-plugin-formatjs` pays off in both directions:
 
 - rules share `@formatjs/icu-messageformat-parser` instead of fragile regexes over raw strings
-- edge cases like acronyms, ordinal affixes, and nested `plural` branches get hardened across many real codebases
-- fixes land once and protect every consumer that upgrades the plugin
+- edge cases like acronyms, ordinal affixes, and nested `plural` branches get hardened across many codebases
+- fixes land once and protect every consumer that upgrades
 
-If a check depends only on ICU MessageFormat grammar, standard `Intl` APIs, or HTML/ARIA semantics, it does not belong in a private repo. It belongs in the upstream linter.
+If a check depends only on ICU MessageFormat grammar, standard `Intl` APIs, or HTML/ARIA semantics, it belongs in the upstream linter, not a private repo.
 
 ## The Practical Line
 
